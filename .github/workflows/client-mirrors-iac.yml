@@ -188,6 +188,8 @@ jobs:
           TF_STATE_SECRET_KEY: ${{ steps.vault.outputs.TF_STATE_SECRET_KEY }}
           TF_STATE_REGION: ${{ steps.vault.outputs.TF_STATE_REGION }}
         run: |
+          # shellcheck source-path=SCRIPTDIR source=terraform-hcl-standard/client-mirrors/scripts/tf-env.sh
+          source "$SCRIPTS_DIR/tf-env.sh"
           bash "$SCRIPTS_DIR/tf-init.sh" --workdir "$WORKDIR" --manifest "$MANIFEST_PATH" --stack "$STACK_NAME"
           terraform -chdir="$WORKDIR" validate -no-color
           if [[ "${{ inputs.mode }}" == "plan" ]]; then
