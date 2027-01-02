@@ -296,6 +296,18 @@ def validate_manifest(doc: dict[str, Any], expected_environment: str = "") -> di
             if not isinstance(idp_ref, str) or idp_ref not in idp_names:
                 raise ValueError(f"{ctx}.allowed_idps references undeclared identity provider '{idp_ref}'")
 
+        auto_redirect_to_identity = app.get("auto_redirect_to_identity", False)
+        if not isinstance(auto_redirect_to_identity, bool):
+            raise ValueError(f"{ctx}.auto_redirect_to_identity must be a boolean")
+        if auto_redirect_to_identity and len(allowed_idps) != 1:
+            raise ValueError(f"{ctx}.auto_redirect_to_identity requires allowed_idps to contain exactly one IdP")
+        app_launcher_visible = app.get("app_launcher_visible", True)
+        if not isinstance(app_launcher_visible, bool):
+            raise ValueError(f"{ctx}.app_launcher_visible must be a boolean")
+        service_auth_401_redirect = app.get("service_auth_401_redirect", False)
+        if not isinstance(service_auth_401_redirect, bool):
+            raise ValueError(f"{ctx}.service_auth_401_redirect must be a boolean")
+
         raw_policies = app.get("policies")
         if not isinstance(raw_policies, list) or not raw_policies:
             raise ValueError(f"{ctx}.policies must be a non-empty list")
@@ -349,6 +361,9 @@ def validate_manifest(doc: dict[str, Any], expected_environment: str = "") -> di
             "domain": domain,
             "session_duration": session_duration,
             "allowed_idps": list(allowed_idps),
+            "auto_redirect_to_identity": auto_redirect_to_identity,
+            "app_launcher_visible": app_launcher_visible,
+            "service_auth_401_redirect": service_auth_401_redirect,
             "policies": policies,
         }
 

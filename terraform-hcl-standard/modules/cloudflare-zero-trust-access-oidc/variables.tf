@@ -171,10 +171,11 @@ variable "applications" {
         alltrue([for idp_key in app.allowed_idps : contains(keys(var.identity_providers), idp_key)]) &&
         length(app.policies) > 0 &&
         length(distinct([for p in app.policies : p.precedence])) == length(app.policies) &&
-        alltrue([for p in app.policies : p.precedence >= 1 && floor(p.precedence) == p.precedence])
+        alltrue([for p in app.policies : p.precedence >= 1 && floor(p.precedence) == p.precedence]) &&
+        (!app.auto_redirect_to_identity || length(app.allowed_idps) == 1)
       )
     ])
-    error_message = "Every application must be type=self_hosted, have a valid domain and session_duration, reference declared allowed_idps, and define policies with unique positive integer precedences."
+    error_message = "Every application must be type=self_hosted, have a valid domain and session_duration, reference declared allowed_idps, define policies with unique positive integer precedences, and set auto_redirect_to_identity=true only when allowed_idps has exactly one IdP."
   }
 
   validation {

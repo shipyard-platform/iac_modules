@@ -159,6 +159,98 @@ run "valid_oidc_access_stack" {
   }
 }
 
+run "cloudflared_cli_sso_app_options" {
+  command = plan
+  variables {
+    applications = {
+      cli-app = {
+        name                      = "cli-app"
+        type                      = "self_hosted"
+        domain                    = "cli.example.test"
+        session_duration          = "8h"
+        allowed_idps              = ["workforce-oidc"]
+        auto_redirect_to_identity = true
+        app_launcher_visible      = false
+        service_auth_401_redirect = false
+        policies = [
+          {
+            name       = "allow-cli-workforce"
+            decision   = "allow"
+            precedence = 1
+            include    = { email_domains = ["example.test"] }
+          }
+        ]
+      }
+    }
+  }
+
+  assert {
+    condition     = cloudflare_zero_trust_access_application.self_hosted["cli-app"].session_duration == "8h"
+    error_message = "Application session_duration must propagate for cloudflared CLI token lifetime."
+  }
+
+  assert {
+    condition     = cloudflare_zero_trust_access_application.self_hosted["cli-app"].auto_redirect_to_identity == true
+    error_message = "auto_redirect_to_identity must be enabled for seamless cloudflared access login."
+  }
+
+  assert {
+    condition     = cloudflare_zero_trust_access_application.self_hosted["cli-app"].app_launcher_visible == false
+    error_message = "app_launcher_visible must propagate cleanly."
+  }
+
+  assert {
+    condition     = cloudflare_zero_trust_access_application.self_hosted["cli-app"].service_auth_401_redirect == false
+    error_message = "service_auth_401_redirect must propagate cleanly."
+  }
+}
+
+run "reject_auto_redirect_with_multiple_idps" {
+  command = plan
+  variables {
+    identity_providers = {
+      workforce-oidc = {
+        name      = "workforce-oidc"
+        issuer    = "https://idp1.example.test"
+        auth_url  = "https://idp1.example.test/oauth/v2/authorize"
+        token_url = "https://idp1.example.test/oauth/v2/token"
+        certs_url = "https://idp1.example.test/oauth/v2/keys"
+        vault_ref = "kv/data/iam/test/cloudflare-access/workforce-1"
+      }
+      backup-oidc = {
+        name      = "backup-oidc"
+        issuer    = "https://idp2.example.test"
+        auth_url  = "https://idp2.example.test/oauth/v2/authorize"
+        token_url = "https://idp2.example.test/oauth/v2/token"
+        certs_url = "https://idp2.example.test/oauth/v2/keys"
+        vault_ref = "kv/data/iam/test/cloudflare-access/workforce-2"
+      }
+    }
+    identity_provider_credentials = {
+      workforce-oidc = { client_id = "id-1", client_secret = "secret-1" }
+      backup-oidc    = { client_id = "id-2", client_secret = "secret-2" }
+    }
+    applications = {
+      cli-app = {
+        name                      = "cli-app"
+        type                      = "self_hosted"
+        domain                    = "cli.example.test"
+        allowed_idps              = ["workforce-oidc", "backup-oidc"]
+        auto_redirect_to_identity = true
+        policies = [
+          {
+            name       = "allow-cli-workforce"
+            decision   = "allow"
+            precedence = 1
+            include    = { email_domains = ["example.test"] }
+          }
+        ]
+      }
+    }
+  }
+  expect_failures = [var.applications]
+}
+
 run "reject_bad_account_id" {
   command = plan
   variables {

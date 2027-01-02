@@ -99,9 +99,37 @@ class CloudflareZeroTrustAccessTests(unittest.TestCase):
         self.assertIn("workforce-oidc", tfvars["identity_providers"])
         self.assertIn("gateway-test", tfvars["service_tokens"])
         self.assertIn("gateway-test", tfvars["applications"])
+        app = tfvars["applications"]["gateway-test"]
+        self.assertEqual(app["session_duration"], "12h")
+        self.assertFalse(app["auto_redirect_to_identity"])
+        self.assertTrue(app["app_launcher_visible"])
+        self.assertFalse(app["service_auth_401_redirect"])
         self.assertNotIn("identity_provider_credentials", tfvars)
         serialized = json.dumps(tfvars)
         self.assertNotIn("super-secret", serialized)
+
+    def test_exports_cloudflared_cli_app_options_and_rejects_multi_idp_auto_redirect(self):
+        doc = valid_manifest()
+        doc["spec"]["applications"][0].update(
+            {
+                "session_duration": "8h",
+                "auto_redirect_to_identity": True,
+                "app_launcher_visible": False,
+                "service_auth_401_redirect": False,
+            }
+        )
+        tfvars = MODULE.validate_manifest(doc, expected_environment="test")
+        app = tfvars["applications"]["gateway-test"]
+        self.assertEqual(app["session_duration"], "8h")
+        self.assertTrue(app["auto_redirect_to_identity"])
+        self.assertFalse(app["app_launcher_visible"])
+
+        second_idp = copy.deepcopy(doc["spec"]["identity_providers"][0])
+        second_idp["name"] = "backup-oidc"
+        doc["spec"]["identity_providers"].append(second_idp)
+        doc["spec"]["applications"][0]["allowed_idps"].append("backup-oidc")
+        with self.assertRaisesRegex(ValueError, "auto_redirect_to_identity requires allowed_idps"):
+            MODULE.validate_manifest(doc, expected_environment="test")
 
     def test_rejects_inline_secret_value(self):
         doc = valid_manifest()
